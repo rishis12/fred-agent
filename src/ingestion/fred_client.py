@@ -66,13 +66,15 @@ class FredClient:
         while True:
             params = {
                 "series_id": series_id,
-                "realtime_start": realtime_start,
-                "realtime_end": realtime_end,
                 "output_type": 1,
                 "sort_order": "asc",
                 "limit": page_size,
                 "offset": offset,
             }
+            if realtime_start is not None:
+                params["realtime_start"] = realtime_start
+            if realtime_end is not None:
+                params["realtime_end"] = realtime_end
             raw_text = self._get("series/observations", params)
             pages.append((raw_text, params))
 
@@ -119,3 +121,18 @@ class FredClient:
         if elapsed < self.request_delay_seconds:
             time.sleep(self.request_delay_seconds - elapsed)
         self._last_request_at = time.monotonic()
+
+
+# test client
+# import json
+
+# API_KEY = ""  # your key, temporary as before
+# client = FredClient(api_key=API_KEY)
+
+# pages = client.get_observations("PAYEMS")
+# raw_text, params = pages[0]
+# body = json.loads(raw_text)
+
+# print("pages:", len(pages))
+# print("count:", body["count"])
+# print(body["observations"][:3])

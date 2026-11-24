@@ -1,0 +1,29 @@
+# pipeline settings
+
+databricks:
+  catalog: fred
+  schemas:
+    bronze: bronze
+    silver: silver
+    gold: gold
+    ops: ops
+
+fred_api:
+  base_url: https://api.stlouisfed.org/fred
+  timeout_seconds: 20
+  max_retries: 3
+  retry_backoff_seconds: 2      # wait 2, 4, then 8 seconds after 
+  request_delay_seconds: 0.6    # handles rate limiting
+
+secrets:
+  scope: fred
+  key: api_key
+
+quality:
+  max_pct_jump: 50              # handles inaccurate errors
+  stale_days_by_frequency:      # checking if series are stale or not 
+    D: 5                        # day, week, month, quarter, annual 
+    W: 14
+    M: 45
+    Q: 120
+    A: 400

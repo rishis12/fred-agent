@@ -1,46 +1,28 @@
-# FRED series tracked by the pipeline.
-#
-# Only OUR decisions live here (which series, how we group them, why).
-# Title, units, frequency, etc. come from the FRED metadata API -> silver.series.
-# Don't copy them here, or there will be two sources of truth.
-#
-# Starter set chosen to exercise edge cases:
-#   - revisions:   PAYEMS, GDPC1, RSAFS, PCEPI (vintage MERGE)
-#   - frequencies: daily (DGS10), monthly, quarterly (GDPC1)
-#   - missing '.': DGS10 on market holidays (TRY_CAST / quarantine logic)
+# FRED series tracked by the pipeline
 
 series:
-  - id: PAYEMS
+  - id: PAYEMS  #total number of paid us workers that exclude farm workers and other non formal payment relationships
     category: labor
     enabled: true
-    why: >
-      Nonfarm payrolls, the headline jobs number. Each month is revised in the next
-      two reports plus an annual benchmark, so it's the main test of vintage handling.
+   
 
-  - id: GDPC1
+  - id: GDPC1 #real gdp 
     category: growth
     enabled: true
-    why: >
-      Real GDP (inflation-adjusted), the standard measure of economic growth.
-      Quarterly, and heavily revised (advance, second, third estimates, then annual revisions).
+    
 
-  - id: RSAFS
+  - id: RSAFS #retail sales
     category: consumer
     enabled: true
-    why: >
-      Advance retail sales, an early read on consumer spending. Revised in later
-      months as more survey data comes in.
+    
 
-  - id: PCEPI
+  - id: PCEPI  # PCE price index, inflation indicator
     category: inflation
     enabled: true
-    why: >
-      PCE price index, the Fed's preferred inflation measure. Revised alongside
-      GDP and personal income releases.
+    
 
-  - id: DGS10
+  - id: DGS10  # 10 year treasure yield
     category: rates
     enabled: true
-    why: >
-      10-year Treasury yield. Daily and never revised; contains '.' on market
-      holidays, which tests missing-value handling.
+    vintages: false #too many, per request limit will be hit 
+    
