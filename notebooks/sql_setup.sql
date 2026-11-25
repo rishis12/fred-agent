@@ -169,3 +169,53 @@ GROUP BY series_id
 HAVING COUNT(*) > 1;
 
 
+--query to set up the silver observation table
+WITH ranked AS (
+  SELECT
+    series_id,
+    payload,
+    request_params,
+    RANK() OVER (PARTITION BY series_id ORDER BY pulled_at DESC, run_id DESC) AS rnk
+  FROM fred.bronze.raw_observations
+),
+latest AS (
+  SELECT series_id, payload, request_params
+  FROM ranked
+  WHERE rnk = 1
+),
+exploded AS (
+  SELECT
+    series_id,
+    request_params:realtime_start IS NULL AS current_only,
+    explode(
+      from_json(
+        payload:observations,
+        'ARRAY<STRUCT<realtime_start: STRING, realtime_end: STRING, date: STRING, value: STRING>>'
+      )
+    ) AS obs
+  FROM latest
+),
+cleaned AS (
+  SELECT
+    series_id,
+    TRY_CAST(obs.date AS DATE) AS date,
+    CASE WHEN obs.value = '.' THEN NULL
+         ELSE TRY_CAST(obs.value AS DOUBLE) END              AS value,
+    CASE WHEN current_only THEN TRY_CAST(obs.date AS DATE)
+         ELSE TRY_CAST(obs.realtime_start AS DATE) END       AS realtime_start,
+    CASE WHEN current_only THEN DATE'9999-12-31'
+         ELSE TRY_CAST(obs.realtime_end AS DATE) END         AS realtime_end,
+    CASE
+      WHEN TRY_CAST(obs.date AS DATE) IS NULL      THEN 'bad_date'
+      WHEN obs.value = '.'                         THEN 'missing'
+      WHEN TRY_CAST(obs.value AS DOUBLE) IS NULL   THEN 'bad_value'
+      ELSE 'ok'
+    END                                                      AS status,
+    to_json(obs)                                             AS raw_record
+  FROM exploded
+)
+SELECT series_id, date, realtime_start, realtime_end, raw_record
+FROM cleaned
+WHERE status = 'missing' AND series_id IN ('GDPC1', 'PCEPI')
+ORDER BY series_id, date, realtime_start
+LIMIT 50;
