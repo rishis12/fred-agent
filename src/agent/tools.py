@@ -5,20 +5,20 @@ def _rows(spark: SparkSession, sql: str, args: dict | None = None) -> list[dict]
     return [r.asDict() for r in spark.sql(sql, args=args or {}).collect()]
 
 
-# 1. find_series
+# useful for finding the corresponding series_id that the user is looking to discuss because the user does not know specific series_id 
+#in this query, the model is looking to match a certain phrase to either a series id title or someting in the notes to try to find a match 
 def find_series(spark: SparkSession, catalog: str, query: str) -> dict:
-    """Keyword search over tracked series. Falls back to the full catalog if nothing matches."""
     matches = _rows(
-        spark,
+        spark, #ILIKE is just case insenstitve matching 
         f"""
         SELECT series_id, title, units, frequency, seasonal_adjustment
         FROM {catalog}.silver.series
         WHERE series_id ILIKE :pattern
-           OR title     ILIKE :pattern
+           OR title     ILIKE :pattern 
            OR notes     ILIKE :pattern
         ORDER BY series_id
         """,
-        {"pattern": f"%{query.strip()}%"},
+        {"pattern": f"%{query.strip()}%"},  #the user's qurety 
     )
     if matches:
         return {"query": query, "matched": True, "series": matches}
@@ -38,7 +38,7 @@ def find_series(spark: SparkSession, catalog: str, query: str) -> dict:
         "series": all_series,
     }
 
-
+#instructions for the model to use for find_series 
 FIND_SERIES_SCHEMA = {
     "type": "function",
     "function": {
