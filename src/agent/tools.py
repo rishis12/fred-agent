@@ -77,6 +77,9 @@ def _add_months(d: date, n: int) -> date:
 
 #formats the date object into a readable string. for example date(2026, 7, 1)	"Q"	 "Q3 2026"
 def _period_label(period: date, frequency: str) -> str:
+    #full date label 
+    if frequency in ("D", "W"):
+        return f"{period:%B} {period.day}, {period.year}"  
     if frequency == "Q":
         return f"Q{(period.month - 1) // 3 + 1} {period.year}"
     if frequency == "A":
@@ -99,11 +102,21 @@ def _fmt_change(abs_chg: float | None, pct_chg: float | None, units: str, vs_lab
         return f"{abs_chg:+,.2f} vs {vs_label}"
     return f"{pct_chg:+.2f}% ({abs_chg:+,.2f}) vs {vs_label}"
 
+#checks an old value with a current value and describes it as a string 
+def _fmt_revision(then: float | None, now: float | None, units: str) -> str:
+    if then is None or now is None:
+        return "n/a (value missing in one vintage)"
+    diff = now - then 
+    if abs(diff) < 1e-9:         
+        return "unrevised"
+    if _is_percent(units): #percent
+        return f"revised {diff * 100:+.0f} bps"
+    return f"revised {(now / then - 1) * 100:+.2f}% ({diff:+,.2f})"
 
 _STEP_MONTHS = {"M": 1, "Q": 3, "A": 12}
 
 
-# r
+
 def get_series(spark: SparkSession, catalog: str, series_id: str, periods: int = 6) -> dict:
     series_id = series_id.strip().upper()
     periods = max(1, min(int(periods), 24))  # sets the max number of periods to 24 for now. monthly thats going to be 2 years, quarterly it will be 6 years 
@@ -217,3 +230,144 @@ GET_SERIES_SCHEMA = {
         },
     },
 }
+
+
+# what was known about a series on a past date, vs what we know now 
+def as_of(spark: SparkSession, catalog: str, series_id: str, as_of_date: str, periods: int = 4) -> dict:
+    series_id = series_id.strip().upper()
+    periods = max(1, min(int(periods), 12))
+     
+    try:
+        as_of_d = date.fromisoformat(as_of_date.strip())
+    except (ValueError, AttributeError):
+        return {"error": f"as_of_date must be YYYY-MM-DD, got '{as_of_date}'."}
+    if as_of_d > date.today():
+        return {"error": "as_of_date is in the future. Use get_series for current values."} 
+    #pulling all of the data for the silver seried table 
+    meta = _rows(
+        spark,
+        f"SELECT title, units, frequency FROM {catalog}.silver.series WHERE series_id = :series_id",
+        {"series_id": series_id},
+    )
+    if not meta: #if theres no data then we are cooked 
+        return {"error": f"Unknown series_id '{series_id}'. Use find_series to look it up."}
+    meta = meta[0]
+    units, freq = meta["units"], meta["frequency"]
+
+    params = {"series_id": series_id, "as_of": as_of_d.isoformat()}
+
+    # we try to pull all of the observation data from the decided interval by periods, which is created as a named common table expression
+    #Then, we query our known_then cte, and then create a table that is a left join of the siver obeservations table, sorted by desc
+    #this creates a row of comparisions of current to all of the previous values 
+    rows = _rows(
+        spark,
+        f"""
+        WITH known_then AS (
+          SELECT date, value AS value_then, realtime_start AS known_since
+          FROM {catalog}.silver.observations
+          WHERE series_id = :series_id
+            AND realtime_start <= CAST(:as_of AS DATE)
+            AND realtime_end   >= CAST(:as_of AS DATE)
+          ORDER BY date DESC
+          LIMIT {periods}
+        )
+        SELECT k.date, k.value_then, k.known_since, c.value AS value_now 
+        FROM known_then AS k
+        LEFT JOIN {catalog}.silver.observations AS c
+          ON  c.series_id = :series_id
+          AND c.date      = k.date
+          AND c.is_current
+        ORDER BY k.date DESC
+        """,
+        params,
+    )
+    if not rows:
+        return {"error": f"No {series_id} data was known as of {as_of_d}. Its history may start later."}
+
+    #first part, we take the largest case where is_curr is true and value isint null, and we return it as latest_now 
+    #second is the case from before where is_current is false (old data) so, it's checking if the there exists older entries ie viatages
+    summary = _rows(
+        spark,
+        f"""
+        SELECT MAX(CASE WHEN is_current AND value IS NOT NULL THEN date END) AS latest_now, 
+               bool_or(NOT is_current)                                       AS has_vintages
+        FROM {catalog}.silver.observations
+        WHERE series_id = :series_id
+        """,
+        {"series_id": series_id},
+    )[0]
+    
+    #turn all of this into python rows
+    out = []
+    for r in rows:
+        out.append({
+            "period": r["date"].isoformat(),
+            "period_label": _period_label(r["date"], freq),
+            "value_then": _fmt_value(r["value_then"], units) if r["value_then"] is not None else "missing in that vintage",
+            "value_now": _fmt_value(r["value_now"], units) if r["value_now"] is not None else "missing now",
+            "revision": _fmt_revision(r["value_then"], r["value_now"], units),
+            "known_since": r["known_since"].isoformat(),
+        })
+
+    latest_then = rows[0]["date"]
+    latest_now = summary["latest_now"]
+    released_since = None
+    if latest_now and latest_now > latest_then:
+        released_since = (
+            f"As of {as_of_d} the latest period was {_period_label(latest_then, freq)}; "
+            f"data through {_period_label(latest_now, freq)} has been released since."
+        )
+
+    notes = []
+    if not summary["has_vintages"]:
+        notes.append(
+            "Vintage history is not tracked for this series: value_then is today's value for "
+            "dates up to as_of_date, so revisions cannot be detected."
+        )
+    if _is_percent(units):
+        notes.append("Units are Percent: describe revisions in basis points (bps).")
+
+    return {
+        "series_id": series_id,
+        "title": meta["title"],
+        "units": units,
+        "as_of_date": as_of_d.isoformat(),
+        "released_since": released_since,
+        "periods": out,  # newest first, as known on as_of_date
+        "notes": notes,
+    }
+
+
+AS_OF_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": "as_of",
+        "description": (
+            "Show what was known about a series on a past date (its vintage) versus today's "
+            "values, with revisions already computed. Use for questions like 'what did we think "
+            "Q3 GDP was on Nov 1?' or 'has this been revised?'. Quote value and revision strings "
+            "exactly; mention released_since if present. Follow any notes."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "series_id": {"type": "string", "description": "Exact FRED series_id, e.g. 'GDPC1'."},
+                "as_of_date": {"type": "string", "description": "Past date in YYYY-MM-DD format."},
+                "periods": {
+                    "type": "integer",
+                    "description": "How many of the latest periods known on that date (1-12). Default 4.",
+                    "minimum": 1,
+                    "maximum": 12,
+                },
+            },
+            "required": ["series_id", "as_of_date"],
+        },
+    },
+}
+
+
+
+
+
+
+
