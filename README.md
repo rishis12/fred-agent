@@ -4,7 +4,7 @@ LLM agent that answers questions about the US economy using a daily maintained E
 
 Built on Databricks (Free Edition) with Unity Catalog, Delta Lake, scheduled serverless jobs, Foundation Model APIs and AI/BI dashboards. The data is from the [FRED API](https://fred.stlouisfed.org/) (Federal Reserve Bank of St. Louis)
 
-**Demo video:** _link_ · **Example notebook output:** _link to HTML export_
+**Demo video:** _link_ · **Live dashboard:** [FRED Macro Monitor](https://dbc-2e253fd4-b7bd.cloud.databricks.com/dashboardsv3/01f1ec360c3a1324aa5bff0841fb628b/published?o=7474648701817785) · **Example notebook output:** [fred_agent_demo.ipynb](notebooks/fred_agent_demo.ipynb)
 
 The project has two parts:
 1. **A daily ETL pipeline** that ingests FRED data into a bronze/silver/gold lakehouse with full revision history.
