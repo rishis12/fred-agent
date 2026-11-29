@@ -370,6 +370,83 @@ AS_OF_SCHEMA = {
 }
 
 
+# compares multiple series
+def compare(spark: SparkSession, catalog: str, series_ids: list[str]) -> dict:
+    if not isinstance(series_ids, list):
+        return {"error": "series_ids must be a list, e.g. ['PAYEMS', 'PCEPI']."}
+
+    # clean and aviod duplicate series 
+    ids = list(dict.fromkeys(
+        s.strip().upper() for s in series_ids if isinstance(s, str) and s.strip()
+    ))
+    if not 2 <= len(ids) <= 5:
+        return {"error": f"Provide 2-5 distinct series_ids, got {len(ids)}."}
+
+    snapshot, errors, notes = [], [], []
+    for sid in ids:
+        #grab each series information over a given period 
+        r = get_series(spark, catalog, sid, periods=1)
+        if "error" in r:
+            errors.append(r["error"])
+            continue
+        #if there is no period category, there is no gold data 
+        if not r["periods"]:
+            errors.append(f"No data in gold for {sid}.")
+            continue
+        #grab the most recent period, and add it to the snapshot 
+        latest = r["periods"][0]
+        snapshot.append({
+            "series_id": sid,
+            "title": r["title"],
+            "units": r["units"],
+            "latest_period": latest["period_label"],
+            "value": latest["value"],
+            "change_vs_prior_period": latest["change_vs_prior_period"],
+            "change_vs_year_ago": latest["change_vs_year_ago"],
+        })
+        notes.extend(f"{sid}: {n}" for n in r["notes"])   # keep notes 
+        #if latest periods differ, theres a mismatch within the set 
+    if len({s["latest_period"] for s in snapshot}) > 1:
+        notes.append(
+            "Latest periods differ across series (different release schedules). "
+            "State each series' own period; don't describe them as the same month."
+        )
+        #same w units
+    if len({s["units"] for s in snapshot}) > 1:
+        notes.append("Units differ: compare directions and % / bps changes, not raw levels.")
+    #final result
+    result = {"series": snapshot, "notes": notes}
+    if errors:
+        result["errors"] = errors
+    return result
+
+
+COMPARE_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": "compare",
+        "description": (
+            "Latest value and changes for 2-5 tracked series side by side. Use for overview "
+            "questions like 'how are jobs, inflation and rates doing?'. Each series reports its "
+            "own latest period; quote strings exactly and follow all notes."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "series_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 2,
+                    "maxItems": 5,
+                    "description": "Exact FRED series_ids, e.g. ['PAYEMS', 'PCEPI', 'DGS10'].",
+                }
+            },
+            "required": ["series_ids"],
+        },
+    },
+}
+
+
 
 
 
