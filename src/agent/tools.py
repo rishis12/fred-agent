@@ -102,15 +102,19 @@ def _fmt_change(abs_chg: float | None, pct_chg: float | None, units: str, vs_lab
         return f"{abs_chg:+,.2f} vs {vs_label}"
     return f"{pct_chg:+.2f}% ({abs_chg:+,.2f}) vs {vs_label}"
 
-#checks an old value with a current value and describes it as a string 
+#checks an old value with a current value and describes it as a string
 def _fmt_revision(then: float | None, now: float | None, units: str) -> str:
     if then is None or now is None:
         return "n/a (value missing in one vintage)"
-    diff = now - then 
-    if abs(diff) < 1e-9:         
+    diff = now - then
+    if abs(diff) < 1e-9:
         return "unrevised"
-    if _is_percent(units): #percent
+    if _is_percent(units):
+        if abs(diff * 100) < 0.5:          # would print as +0 bps
+            return "negligible revision (<1 bp)"
         return f"revised {diff * 100:+.0f} bps"
+    if abs(diff) < 0.005:                  # would print as +0.00
+        return "negligible revision (<0.01)"
     return f"revised {(now / then - 1) * 100:+.2f}% ({diff:+,.2f})"
 
 _STEP_MONTHS = {"M": 1, "Q": 3, "A": 12}
