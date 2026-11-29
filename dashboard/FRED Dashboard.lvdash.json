@@ -1,0 +1,845 @@
+{
+  "datasets": [
+    {
+      "name": "latest_snapshot",
+      "displayName": "latest_snapshot",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT series_id, period, value, units, frequency, n_obs,\n       CASE WHEN units = 'Percent' THEN NULL ELSE yoy_pct END    AS yoy_pct,\n       CASE WHEN units = 'Percent' THEN ROUND(yoy_abs * 100) END AS yoy_bps\nFROM fred.gold.metrics\nQUALIFY ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY period DESC) = 1",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "displayName": "Count",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all"
+          }
+        ]
+      }
+    },
+    {
+      "name": "history",
+      "displayName": "history",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT series_id, period, value, units,\n       CASE WHEN units = 'Percent' THEN NULL ELSE yoy_pct END    AS yoy_pct,\n       CASE WHEN units = 'Percent' THEN ROUND(yoy_abs * 100) END AS yoy_bps\nFROM fred.gold.metrics\nWHERE period >= add_months(current_date(), -60)",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "displayName": "Count",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all"
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "07f8c60f",
+      "displayName": "Untitled page",
+      "layout": [
+        {
+          "widget": {
+            "name": "inflation_yoy_counter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "latest_snapshot",
+                  "fields": [
+                    {
+                      "name": "avg(yoy_pct)",
+                      "expression": "AVG(`yoy_pct`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`series_id` IN ('PCEPI')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Inflation (PCE, YoY)"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(yoy_pct)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%",
+                  "displayName": "YoY"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "gdp_yoy_counter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "latest_snapshot",
+                  "fields": [
+                    {
+                      "name": "avg(yoy_pct)",
+                      "expression": "AVG(`yoy_pct`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`series_id` IN ('GDPC1')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Real GDP (YoY)"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(yoy_pct)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%",
+                  "displayName": "YoY"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 2,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "jobs_yoy_counter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "latest_snapshot",
+                  "fields": [
+                    {
+                      "name": "avg(yoy_pct)",
+                      "expression": "AVG(`yoy_pct`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`series_id` IN ('PAYEMS')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Jobs (YoY)"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(yoy_pct)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%",
+                  "displayName": "YoY"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "retail_yoy_counter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "latest_snapshot",
+                  "fields": [
+                    {
+                      "name": "avg(yoy_pct)",
+                      "expression": "AVG(`yoy_pct`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`series_id` IN ('RSAFS')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Retail Sales (YoY)"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(yoy_pct)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%",
+                  "displayName": "YoY"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 2,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "ten_year_yield_counter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "latest_snapshot",
+                  "fields": [
+                    {
+                      "name": "avg(value)",
+                      "expression": "AVG(`value`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`series_id` IN ('DGS10')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "frame_description_q_dashboards/01f1ec360c3a1324aa5bff0841fb628b/datasets/01f1ec3797f21f2c82d154f65f489bc5",
+                "query": {
+                  "datasetName": "latest_snapshot",
+                  "fields": [
+                    {
+                      "name": "avg(yoy_bps)",
+                      "expression": "AVG(`yoy_bps`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`series_id` IN ('DGS10')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showDescription": true,
+                "showTitle": true,
+                "title": "10-Year Treasury Yield",
+                "description": {
+                  "fields": [
+                    {
+                      "queryName": "frame_description_q_dashboards/01f1ec360c3a1324aa5bff0841fb628b/datasets/01f1ec3797f21f2c82d154f65f489bc5",
+                      "fieldName": "avg(yoy_bps)",
+                      "format": {
+                        "abbreviation": "none",
+                        "decimalPlaces": {
+                          "places": 0,
+                          "type": "max"
+                        },
+                        "type": "number-plain"
+                      }
+                    }
+                  ],
+                  "value": "{{ field:avg(yoy_bps) }} bps vs a year ago"
+                }
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(value)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%",
+                  "displayName": "10Y Yield"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "yoy_change_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "latest_snapshot",
+                  "fields": [
+                    {
+                      "name": "series_id",
+                      "expression": "`series_id`"
+                    },
+                    {
+                      "name": "avg(yoy_pct)",
+                      "expression": "AVG(`yoy_pct`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`yoy_pct` IS NOT NULL"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Year-over-Year Change (%)"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "series_id",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(yoy_pct)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%",
+                  "displayName": "YoY %",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "series_filter",
+            "queries": [
+              {
+                "name": "dashboards/01f1ec360c3a1324aa5bff0841fb628b/datasets/01f1ec37988710d184aca32a9cdea3d7_series_id",
+                "query": {
+                  "datasetName": "history",
+                  "fields": [
+                    {
+                      "name": "series_id",
+                      "expression": "`series_id`"
+                    },
+                    {
+                      "name": "series_id_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "PCEPI"
+                      }
+                    ]
+                  }
+                }
+              },
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Series"
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "series_id",
+                    "queryName": "dashboards/01f1ec360c3a1324aa5bff0841fb628b/datasets/01f1ec37988710d184aca32a9cdea3d7_series_id"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "level_line",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "history",
+                  "fields": [
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "avg(value)",
+                      "expression": "AVG(`value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Level over time"
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(value)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "displayName": "Value (units vary by series)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "yoy_line",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "history",
+                  "fields": [
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "avg(yoy_pct)",
+                      "expression": "AVG(`yoy_pct`)"
+                    },
+                    {
+                      "name": "avg(yoy_bps)",
+                      "expression": "AVG(`yoy_bps`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Year-over-Year Change"
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "axis": {
+                    "title": "YoY % (10Y yield in bps)"
+                  },
+                  "fields": [
+                    {
+                      "fieldName": "avg(yoy_pct)",
+                      "displayName": "YoY %"
+                    },
+                    {
+                      "fieldName": "avg(yoy_bps)",
+                      "displayName": "YoY bps (10Y yield)"
+                    }
+                  ],
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 12,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "latest_data_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "latest_snapshot",
+                  "fields": [
+                    {
+                      "name": "series_id",
+                      "expression": "`series_id`"
+                    },
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "value",
+                      "expression": "`value`"
+                    },
+                    {
+                      "name": "units",
+                      "expression": "`units`"
+                    },
+                    {
+                      "name": "frequency",
+                      "expression": "`frequency`"
+                    },
+                    {
+                      "name": "yoy_pct",
+                      "expression": "`yoy_pct`"
+                    },
+                    {
+                      "name": "yoy_bps",
+                      "expression": "`yoy_bps`"
+                    },
+                    {
+                      "name": "n_obs",
+                      "expression": "`n_obs`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "`series_id`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Latest Data by Series"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "series_id",
+                    "displayName": "Series ID"
+                  },
+                  {
+                    "fieldName": "period",
+                    "displayName": "Period"
+                  },
+                  {
+                    "fieldName": "value",
+                    "contentAlignment": "right",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 2,
+                        "type": "max"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Value"
+                  },
+                  {
+                    "fieldName": "units",
+                    "displayName": "Units"
+                  },
+                  {
+                    "fieldName": "frequency",
+                    "displayName": "Frequency"
+                  },
+                  {
+                    "fieldName": "yoy_pct",
+                    "contentAlignment": "right",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 2,
+                        "type": "max"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "YoY %",
+                    "formatTemplate": "{{ @formatted }}%"
+                  },
+                  {
+                    "fieldName": "yoy_bps",
+                    "contentAlignment": "right",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "max"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "YoY bps",
+                    "formatTemplate": "{{ @formatted }} bps"
+                  },
+                  {
+                    "fieldName": "n_obs",
+                    "contentAlignment": "right",
+                    "format": {
+                      "abbreviation": "none",
+                      "type": "number-plain"
+                    },
+                    "displayName": "Observations"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column",
+                    "field": {
+                      "index": 0
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 20,
+            "width": 12,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "notes_text",
+            "spec": {
+              "verticalAlign": "top",
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "Notes: Each series shows its own latest period (GDP is quarterly; others monthly). DGS10 is a monthly average of daily yields, and the current month is month-to-date. Year-over-year changes are used for comparison because they are comparable across frequencies. Treasury yield changes are in basis points. Source: FRED, Federal Reserve Bank of St. Louis."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 30,
+            "width": 12,
+            "height": 3
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
